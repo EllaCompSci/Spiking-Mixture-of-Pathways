@@ -65,6 +65,7 @@ def poission_spike_generator(tasks):
 if __name__ == "__main__":
     tasks = list(list_tasks("modcog"))
     events, Y, X, M, lengths = poission_spike_generator(tasks)
+    print(X.shape)
     plot_trial(events, X, lengths, 2)
 
 
