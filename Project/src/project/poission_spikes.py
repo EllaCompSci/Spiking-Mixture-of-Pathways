@@ -4,7 +4,7 @@ import numpy as np
 from ml_genn.utils.data import preprocess_spikes
 
 
-def modcog_to_spikes(x, task_dt_ms=20, sim_dt_ms=1.0, max_rate_hz=300.0,
+def modcog_to_spikes(x, task_dt_ms=50, sim_dt_ms=1.0, max_rate_hz=300.0,
                      lo=0.0, hi=1.0, rng=None):
     rng = rng or np.random.default_rng()
     steps_per = int(round(task_dt_ms / sim_dt_ms))
@@ -59,7 +59,7 @@ def poission_spike_generator(tasks):
     X_t = X.transpose(1, 0, 2)               # (B, T, D) -> (T, B, D) = (34, 8200, 115)
     spikes = modcog_to_spikes(X_t)           # (34*20, 8200, 115) = (680, 8200, 115)
     print(spikes.shape)                      # expect (680, 8200, 115)
-    events = raster_to_events(spikes, lengths, steps_per=20)
+    events = raster_to_events(spikes, lengths, steps_per=50)
     return events, Y, X, M, lengths
 
 if __name__ == "__main__":
