@@ -16,15 +16,14 @@ class _AccuracyState(MetricState):
 
 
 class ResponseAccuracy(Metric):
-    """Trial-level accuracy for per-timestep labels
-    (0 = fixation, 1..C = response class, -1 = padding):
-    argmax of the readout vs. each trial's response class."""
     def update(self, state: MetricState, y_true: np.ndarray,
-               y_pred: np.ndarray, communicator: Optional[Communicator]):
+        y_pred: np.ndarray, communicator: Optional[Communicator]):
         y_true = np.asarray(y_true)
+        has_resp = (y_true > 0).any(axis=1)              
         label = np.where(y_true > 0, y_true, 0).max(axis=1) - 1
-        batch_correct = np.sum(np.argmax(y_pred, axis=1) == label)
-        batch_total = len(label)
+        correct = np.argmax(y_pred, axis=1) == label
+        batch_correct = int(np.sum(correct[has_resp]))
+        batch_total = int(np.sum(has_resp))
 
         if communicator is not None:
             batch_correct = communicator.reduce_sum(batch_correct)

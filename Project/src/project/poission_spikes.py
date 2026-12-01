@@ -4,20 +4,32 @@ import numpy as np
 from ml_genn.utils.data import preprocess_spikes
 
 
-def modcog_to_spikes(x, task_dt_ms=50, sim_dt_ms=1.0, max_rate_hz=300.0,
-                     lo=0.0, hi=1.0, rng=None):
+STEPS_PER = 20          # 1 ms sim steps per Mod-Cog step; must match the model's STEPS_PER
+
+def modcog_to_spikes(x, steps_per=STEPS_PER, sim_dt_ms=1.0, max_rate_hz=300.0,
+                     lo=0.0, hi=1.0, channel_gain=None, rng=None):
     rng = rng or np.random.default_rng()
-    steps_per = int(round(task_dt_ms / sim_dt_ms))
-
-    # data -> rate, with FIXED lo/hi from the training set, not per trial
     x01 = np.clip((x - lo) / (hi - lo), 0.0, 1.0)
-    rates = x01 * max_rate_hz                      # (T, B, D)
-
-    # hold each task step's rate for steps_per sim steps
-    rates = np.repeat(rates, steps_per, axis=0)    # (T*steps_per, B, D)
-
-    p = 1.0 - np.exp(-rates * sim_dt_ms / 1000.0) 
+    rates = x01 * max_rate_hz                      
+    if channel_gain is not None:
+        for ch, g in channel_gain.items():
+            rates[..., ch] *= g                    
+    rates = np.repeat(rates, steps_per, axis=0)
+    p = 1.0 - np.exp(-rates * sim_dt_ms / 1000.0)
     return rng.random(p.shape) < p
+
+
+def poission_spike_generator(tasks):
+    X, Y, M, lengths = build_trials("modcog", tasks, n_per_task=1000)
+    X_t = X.transpose(1, 0, 2)           
+    spikes = modcog_to_spikes(X_t, steps_per=STEPS_PER, channel_gain=None)
+    print(spikes.shape)                            # expect (34*20, B, 115) = (680, B, 115)
+    events = raster_to_events(spikes, lengths, steps_per=STEPS_PER)
+    max_t = max((t.max() for t, _ in events if len(t)), default=0)
+    assert max_t < 34 * STEPS_PER, f"spikes run to {max_t} ms, simulation is {34 * STEPS_PER}"
+    return events, Y, X, M, lengths
+
+
 
 def raster_to_events(spikes, lengths, steps_per, dt_ms=1.0): 
     events = []
@@ -54,19 +66,11 @@ def plot_trial(events, X, lengths, b, steps_per=20, task_dt_ms=20):
     plt.show()
 
 
-def poission_spike_generator(tasks):
-    X, Y, M, lengths = build_trials("modcog", tasks, n_per_task=100)
-    X_t = X.transpose(1, 0, 2)               # (B, T, D) -> (T, B, D) = (34, 8200, 115)
-    spikes = modcog_to_spikes(X_t)           # (34*20, 8200, 115) = (680, 8200, 115)
-    print(spikes.shape)                      # expect (680, 8200, 115)
-    events = raster_to_events(spikes, lengths, steps_per=50)
-    return events, Y, X, M, lengths
-
 if __name__ == "__main__":
     tasks = list(list_tasks("modcog"))
     events, Y, X, M, lengths = poission_spike_generator(tasks)
     print(X.shape)
-    plot_trial(events, X, lengths, 2)
+    plot_trial(events, X, lengths, 20)
 
 
 
